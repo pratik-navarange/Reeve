@@ -1,0 +1,2 @@
+-keep class com.reeve.app.** { *; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
