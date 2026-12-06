@@ -7,13 +7,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import org.json.JSONObject
@@ -23,38 +27,53 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var exportText = ""
     private var askedNotif = false
+    private var insetTop = 0
+    private var insetBottom = 0
+    private var launchAct = ""
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Native.open(getDatabasePath("reeve.db").also { it.parentFile?.mkdirs() }.path)
-        web = WebView(this)
-        setContentView(web)
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        applyBars(night)
+        val dark = getSharedPreferences("reeve", 0).getBoolean("dark", night)
+        if (intent?.getBooleanExtra("new", false) == true) launchAct = "new"
+        Native.open(getDatabasePath("reeve.db").also { it.parentFile?.mkdirs() }.path)
+
+        edgeToEdge()
+        window.setBackgroundDrawable(ColorDrawable(bgColor(dark)))   // khulte hi sahi rang: black flash nahi
+        web = WebView(this).apply { setBackgroundColor(bgColor(dark)); visibility = View.INVISIBLE }
+        val root = FrameLayout(this)
+        root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+        applyBars(dark)
+
         with(web.settings) {
             javaScriptEnabled = true
             allowFileAccess = true; allowContentAccess = false
             textZoom = 100; setSupportZoom(false); domStorageEnabled = false
         }
         web.overScrollMode = View.OVER_SCROLL_NEVER
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) { view.visibility = View.VISIBLE; pushInsets() }
+        }
         web.addJavascriptInterface(Bridge(), "Android")
+        window.decorView.setOnApplyWindowInsetsListener { v, ins -> handleInsets(ins); v.onApplyWindowInsets(ins) }
         web.loadUrl("file:///android_asset/index.html")
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, OnBackInvokedCallback { handleBack() })
         }
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent?.getBooleanExtra("new", false) == true) web.evaluateJavascript("window.launchNew&&launchNew()", null)
+    }
+
     @Deprecated("pre-33 back")
     override fun onBackPressed() { handleBack() }
 
     private fun handleBack() {
-        web.evaluateJavascript("window.nativeBack&&window.nativeBack()") { r ->
-            if (r != "true") {
-                web.evaluateJavascript("window.exitAnim&&window.exitAnim()", null)
-                web.postDelayed({ finish() }, 900)
-            }
-        }
+        web.evaluateJavascript("window.nativeBack&&window.nativeBack()") { r -> if (r != "true") finish() }
     }
 
     // Background mein WebView ruk jaye: battery bachti hai.
@@ -62,19 +81,51 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); web.onResume() }
     override fun onDestroy() { web.removeJavascriptInterface("Android"); web.destroy(); super.onDestroy() }
 
+    private fun bgColor(dark: Boolean) = if (dark) Color.BLACK else 0xFFEDF1FE.toInt()
+
+    @Suppress("DEPRECATION")
+    private fun edgeToEdge() {
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULL_SCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) { window.isNavigationBarContrastEnforced = false; window.isStatusBarContrastEnforced = false }
+    }
+
     @Suppress("DEPRECATION")
     private fun applyBars(dark: Boolean) {
-        val bg = if (dark) Color.BLACK else 0xFFEDF1FE.toInt()
-        window.statusBarColor = bg; window.navigationBarColor = bg
+        window.setBackgroundDrawable(ColorDrawable(bgColor(dark)))
+        if (::web.isInitialized) web.setBackgroundColor(bgColor(dark))
         if (Build.VERSION.SDK_INT >= 30) {
             val m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (dark) 0 else m, m)
         } else {
-            val f = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            val cur = window.decorView.systemUiVisibility
-            window.decorView.systemUiVisibility = if (dark) cur and f.inv() else cur or f
+            var f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULL_SCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            if (!dark) f = f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = f
         }
-        if (::web.isInitialized) web.setBackgroundColor(bg)
+        getSharedPreferences("reeve", 0).edit().putBoolean("dark", dark).apply()
+    }
+
+    /** Status/nav bar aur keyboard ki jagah: page unke neeche tak, sheet keyboard ke upar. */
+    @Suppress("DEPRECATION")
+    private fun handleInsets(ins: WindowInsets) {
+        val top: Int; val nav: Int; val ime: Int
+        if (Build.VERSION.SDK_INT >= 30) {
+            val sb = ins.getInsets(WindowInsets.Type.systemBars())
+            top = sb.top; nav = sb.bottom; ime = ins.getInsets(WindowInsets.Type.ime()).bottom
+        } else {
+            top = ins.systemWindowInsetTop; nav = ins.stableInsetBottom
+            ime = if (ins.systemWindowInsetBottom > nav) ins.systemWindowInsetBottom else 0
+        }
+        insetTop = top; insetBottom = if (ime > 0) 0 else nav
+        val lp = web.layoutParams as FrameLayout.LayoutParams
+        if (lp.bottomMargin != ime) { lp.bottomMargin = ime; web.layoutParams = lp }
+        pushInsets()
+    }
+
+    private fun pushInsets() {
+        val d = resources.displayMetrics.density
+        web.evaluateJavascript("window.setInsets&&setInsets(${insetTop / d},${insetBottom / d})", null)
     }
 
     @Deprecated("simple result handling")
@@ -93,7 +144,8 @@ class MainActivity : Activity() {
         /** Prototype ka har action Rust engine ko; naya state JSON wapas. */
         @JavascriptInterface fun op(name: String, args: String): String =
             try { Native.dispatch(name, args) } catch (t: Throwable) { "{\"error\":\"native\"}" }
-        @JavascriptInterface fun finishApp() { runOnUiThread { finish() } }
+        @JavascriptInterface fun insets(): String { val d = resources.displayMetrics.density; return "${insetTop / d},${insetBottom / d}" }
+        @JavascriptInterface fun launchAction(): String { val a = launchAct; launchAct = ""; return a }
         @JavascriptInterface fun setDark(dark: Boolean) { runOnUiThread { applyBars(dark) } }
         @JavascriptInterface fun buzz() { runOnUiThread { web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) } }
         @JavascriptInterface fun exportBackup(json: String) {
