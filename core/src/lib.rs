@@ -415,15 +415,16 @@ impl Db {
         let i = |k: &str| a[k].as_i64().unwrap_or(0);
         let s = |k: &str| a[k].as_str().unwrap_or("").to_string();
         let (now, from, to) = (i("now"), i("from"), i("to"));
+        let at = if i("at") > 0 { i("at") } else { now };
         let mut removed = Value::Null;
         match name.as_str() {
             "state" => {}
             "export" => return self.export_json(),
-            "add_given" => { self.add_given(s("name"), i("a"), i("r") != 0, now, s("n"))?; }
-            "add_borrowed" => { self.add_borrowed(s("name"), i("a"), now, s("n"))?; }
+            "add_given" => { self.add_given(s("name"), i("a"), i("r") != 0, at, s("n"))?; }
+            "add_borrowed" => { self.add_borrowed(s("name"), i("a"), at, s("n"))?; }
             "add_return" => { self.add_return(i("pid"), i("a"), now, s("n"))?; }
             "add_repay" => { self.add_repayment(i("pid"), i("a"), now, s("n"))?; }
-            "add_expense" => { self.add_expense(i("a"), s("c"), now, s("n"))?; }
+            "add_expense" => { self.add_expense(i("a"), s("c"), at, s("n"))?; }
             "upd_txn" => { self.update_txn(i("id"), i("a"), s("n"))?; }
             "upd_expense" => { self.update_expense(i("id"), i("a"), s("c"), s("n"))?; }
             "del_txns" => {

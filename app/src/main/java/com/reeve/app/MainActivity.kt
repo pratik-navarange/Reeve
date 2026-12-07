@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private var insetTop = 0
     private var insetBottom = 0
     private var launchAct = ""
+    private var insetIme = 0
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +52,7 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             allowFileAccess = true; allowContentAccess = false
             textZoom = 100; setSupportZoom(false); domStorageEnabled = false
+            useWideViewPort = true; loadWithOverviewMode = false
         }
         web.overScrollMode = View.OVER_SCROLL_NEVER
         web.webViewClient = object : WebViewClient() {
@@ -118,14 +120,13 @@ class MainActivity : Activity() {
             ime = if (ins.systemWindowInsetBottom > nav) ins.systemWindowInsetBottom else 0
         }
         insetTop = top; insetBottom = if (ime > 0) 0 else nav
-        val lp = web.layoutParams as FrameLayout.LayoutParams
-        if (lp.bottomMargin != ime) { lp.bottomMargin = ime; web.layoutParams = lp }
+        insetIme = ime
         pushInsets()
     }
 
     private fun pushInsets() {
         val d = resources.displayMetrics.density
-        web.evaluateJavascript("window.setInsets&&setInsets(${insetTop / d},${insetBottom / d})", null)
+        web.evaluateJavascript("window.setInsets&&setInsets(${insetTop / d},${insetBottom / d},${insetIme / d})", null)
     }
 
     @Deprecated("simple result handling")
@@ -144,7 +145,9 @@ class MainActivity : Activity() {
         /** Prototype ka har action Rust engine ko; naya state JSON wapas. */
         @JavascriptInterface fun op(name: String, args: String): String =
             try { Native.dispatch(name, args) } catch (t: Throwable) { "{\"error\":\"native\"}" }
-        @JavascriptInterface fun insets(): String { val d = resources.displayMetrics.density; return "${insetTop / d},${insetBottom / d}" }
+        @JavascriptInterface fun insets(): String { val d = resources.displayMetrics.density; return "${insetTop / d},${insetBottom / d},${insetIme / d}" }
+        @JavascriptInterface fun appVersion(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (t: Throwable) { "" }
+        @JavascriptInterface fun testNotif() { Reminder.show(this@MainActivity, true) }
         @JavascriptInterface fun launchAction(): String { val a = launchAct; launchAct = ""; return a }
         @JavascriptInterface fun setDark(dark: Boolean) { runOnUiThread { applyBars(dark) } }
         @JavascriptInterface fun buzz() { runOnUiThread { web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) } }

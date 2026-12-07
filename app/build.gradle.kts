@@ -9,8 +9,9 @@ android {
         applicationId = "com.reeve.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "3.0"
+        // VERSION file badlo => app ke About mein wahi dikhega. versionCode GitHub run number se badhta hai.
+        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
+        versionName = rootProject.file("VERSION").readText().trim()
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     signingConfigs {

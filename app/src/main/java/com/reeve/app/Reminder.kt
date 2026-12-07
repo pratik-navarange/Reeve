@@ -18,6 +18,34 @@ object Reminder {
         }
         ctx.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.timeInMillis, pi(ctx))
     }
+    fun show(ctx: Context, force: Boolean) {
+        val p = ctx.getSharedPreferences("reeve", 0)
+        val daily = p.getBoolean("remind_on", true) || force; val pend = p.getBoolean("pend_on", false)
+        if (!daily && !pend) return
+        val lines = mutableListOf<String>()
+        if (pend) {
+            val r = p.getLong("recv", 0); val o = p.getLong("owe", 0)
+            if (r > 0) lines.add("${rupees(r)} to receive")
+            if (o > 0) lines.add("${rupees(o)} to pay")
+        }
+        val title = if (daily) "Time to log today's spending" else "Pending returns"
+        val body = if (lines.isNotEmpty()) lines.joinToString("  ·  ") else "Add today's expenses in a few seconds."
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("reeve", "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val add = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java).putExtra("new", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = Notification.Builder(ctx, "reeve")
+            .setSmallIcon(R.drawable.ic_stat_reeve).setColor(0xFF0F9D6B.toInt())
+            .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+            .setCategory(Notification.CATEGORY_REMINDER).setShowWhen(false).setContentIntent(open).setAutoCancel(true)
+        try { b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_stat_reeve), "Add entry", add).build()) } catch (_: Throwable) {}
+        try {
+            val d = ctx.getDrawable(R.mipmap.ic_launcher)
+            if (d != null) { val bmp = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 160, 160); d.draw(Canvas(bmp)); b.setLargeIcon(bmp) }
+        } catch (_: Throwable) {}
+        nm.notify(1, b.build())
+    }
+
     fun cancel(ctx: Context) = ctx.getSystemService(AlarmManager::class.java).cancel(pi(ctx))
 
     /** paise -> "₹1,22,000" */
@@ -34,39 +62,9 @@ object Reminder {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val p = ctx.getSharedPreferences("reeve", 0)
-        val daily = p.getBoolean("remind_on", true); val pend = p.getBoolean("pend_on", false)
-        if (!daily && !pend) return
-        val lines = mutableListOf<String>()
-        if (pend) {
-            val r = p.getLong("recv", 0); val o = p.getLong("owe", 0)
-            if (r > 0) lines.add("${Reminder.rupees(r)} to receive")
-            if (o > 0) lines.add("${Reminder.rupees(o)} to pay")
-        }
-        if (daily || lines.isNotEmpty()) {
-            val title = if (daily) "Time to log today's spending" else "Pending returns"
-            val body = if (lines.isNotEmpty()) lines.joinToString("  ·  ") else "Add today's expenses in a few seconds."
-            val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel("reeve", "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
-            val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val add = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java).putExtra("new", true),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val b = Notification.Builder(ctx, "reeve")
-                .setSmallIcon(R.drawable.ic_stat_reeve).setColor(0xFF0F9D6B.toInt())
-                .setContentTitle(title).setContentText(body)
-                .setStyle(Notification.BigTextStyle().bigText(body))
-                .setCategory(Notification.CATEGORY_REMINDER).setShowWhen(false)
-                .setContentIntent(open).setAutoCancel(true)
-                .addAction(Notification.Action.Builder(null, "Add entry", add).build())
-            try {
-                val d = ctx.getDrawable(R.mipmap.ic_launcher)
-                if (d != null) {
-                    val bmp = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
-                    d.setBounds(0, 0, 160, 160); d.draw(Canvas(bmp)); b.setLargeIcon(bmp)
-                }
-            } catch (_: Throwable) {}
-            try { nm.notify(1, b.build()) } catch (_: SecurityException) {}
-        }
-        Reminder.schedule(ctx, p.getInt("remind_min", 21 * 60))
+        // Pehle agla alarm lagao: notification mein kuch bhi ho, reminder band nahi hoga.
+        try { if (p.getBoolean("remind_on", true) || p.getBoolean("pend_on", false)) Reminder.schedule(ctx, p.getInt("remind_min", 21 * 60)) } catch (_: Throwable) {}
+        try { Reminder.show(ctx, false) } catch (_: Throwable) {}
     }
 }
 
