@@ -41,6 +41,7 @@ class MainActivity : Activity() {
         Native.open(getDatabasePath("reeve.db").also { it.parentFile?.mkdirs() }.path)
 
         edgeToEdge()
+        window.setSoftInputMode(if (Build.VERSION.SDK_INT >= 30) android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING else android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.setBackgroundDrawable(ColorDrawable(bgColor(dark)))   // khulte hi sahi rang: black flash nahi
         web = WebView(this).apply { setBackgroundColor(bgColor(dark)); visibility = View.INVISIBLE }
         val root = FrameLayout(this)
@@ -119,8 +120,8 @@ class MainActivity : Activity() {
             top = ins.systemWindowInsetTop; nav = ins.stableInsetBottom
             ime = if (ins.systemWindowInsetBottom > nav) ins.systemWindowInsetBottom else 0
         }
-        insetTop = top; insetBottom = if (ime > 0) 0 else nav
-        insetIme = ime
+        insetTop = top; insetBottom = if (ime > 0 && Build.VERSION.SDK_INT >= 30) 0 else nav
+        insetIme = if (Build.VERSION.SDK_INT >= 30) ime else 0   // purane phone: system khud resize karta hai
         pushInsets()
     }
 
