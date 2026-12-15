@@ -37,7 +37,7 @@ object Reminder {
         val b = Notification.Builder(ctx, "reeve")
             .setSmallIcon(R.drawable.ic_stat_reeve).setColor(0xFF0F9D6B.toInt())
             .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
-            .setCategory(Notification.CATEGORY_REMINDER).setShowWhen(false).setContentIntent(open).setAutoCancel(true)
+            .setShowWhen(false).setContentIntent(open).setAutoCancel(true)
         try { b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_stat_reeve), "Add entry", add).build()) } catch (_: Throwable) {}
         try {
             val d = ctx.getDrawable(R.mipmap.ic_launcher)
