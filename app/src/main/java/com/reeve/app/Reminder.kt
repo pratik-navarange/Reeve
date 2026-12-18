@@ -40,8 +40,13 @@ object Reminder {
             .setShowWhen(false).setContentIntent(open).setAutoCancel(true)
         try { b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_stat_reeve), "Add entry", add).build()) } catch (_: Throwable) {}
         try {
-            val d = ctx.getDrawable(R.mipmap.ic_launcher)
-            if (d != null) { val bmp = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 160, 160); d.draw(Canvas(bmp)); b.setLargeIcon(bmp) }
+            val d = ctx.getDrawable(R.drawable.ic_launcher_foreground)
+            if (d != null) {
+                val bmp = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
+                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); p.color = 0xFFEEF3F0.toInt()
+                c.drawRoundRect(0f, 0f, 256f, 256f, 59f, 59f, p)
+                d.setBounds(-58, -58, 314, 314); d.draw(c); b.setLargeIcon(bmp)
+            }
         } catch (_: Throwable) {}
         nm.notify(1, b.build())
     }
