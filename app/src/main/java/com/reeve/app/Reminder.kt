@@ -46,6 +46,7 @@ object Reminder {
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); p.color = 0xFFEEF3F0.toInt()
                 c.drawRoundRect(0f, 0f, 256f, 256f, 59f, 59f, p)
                 d.setBounds(-58, -58, 314, 314); d.draw(c); b.setLargeIcon(bmp)
+                b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(Bitmap.createScaledBitmap(bmp, 96, 96, true)))
             }
         } catch (_: Throwable) {}
         nm.notify(1, b.build())
