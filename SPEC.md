@@ -27,7 +27,10 @@ Name origin: Reeve, medieval estate officer who kept the lord's accounts.
 - Font system (-apple-system / SF). Compact boxes, amount always centered, solid 8-tooth gear icon top-right.
 - Floating capsule tab bar bottom-left + round blue `+` bottom-right.
 - Budget: glass card with ring (% used), Remaining (green), "of limit . Month", chip "per day . days left",
-  divider, Spent this month, stacked category bar; then Categories, Recent.
+  divider, Spent this month, stacked category bar; then Recent.
+  Slim vertical glass pill on the left (Daily spending bars | Categories list | To buy cart): each icon toggles its own
+  section (Days/Weeks/Months + Daily spending card | Categories card | To Buy This Month), all closed by default.
+  Category icons in Categories/Recent rows are drawn in the category colour with no coloured tile behind them.
 - English copy iOS style: To Receive, People, Lent, Expense, Gift, Time, Monthly Limit, Daily Reminder,
   Pending Returns, Export Backup, Restore Backup. Footer: Indian Rupee (Rs) . Works offline . Data stays on this phone.
 - Icon: Give & Return (two curved arrows + Rs), Light version: white->#D8E5DE gradient, glyph #0F9D6B.
